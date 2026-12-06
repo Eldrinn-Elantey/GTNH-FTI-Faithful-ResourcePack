@@ -1,13 +1,13 @@
 'use client';
 
-import { Card, Group, Modal, MultiSelect, Pagination, Stack, Tabs, Text, TextInput, useMantineColorScheme } from '@mantine/core';
+import { Card, Group, Modal, MultiSelect, Pagination, SimpleGrid, Stack, Tabs, Text, TextInput, useMantineColorScheme } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDisclosure, useLocalStorage, useViewportSize } from '@mantine/hooks';
 import { MenuHolder } from './menu';
 
 import type { Cache } from '../../../src/constants';
 import { BREAKPOINT_MOBILE_LARGE, BREAKPOINT_TABLET, BREAKPOINT_DESKTOP_MEDIUM, BREAKPOINT_DESKTOP_LARGE } from './utils/constants';
-import { MCMeta, Texture } from 'react-minecraft';
+import { Texture, type TextureMCMeta } from 'react-minecraft';
 
 function chunk<T>(arr: T[], size: number): T[][] {
   if (!arr.length) return [];
@@ -17,20 +17,69 @@ function chunk<T>(arr: T[], size: number): T[][] {
   return [head, ...chunk(tail, size)];
 }
 
-export interface ModalData { 
-  src: string, 
-  animation?: { 
-    mcmeta: {
-      animation: MCMeta.Animation
-    }
-    tiled: boolean 
-  } 
+interface PreviewTexture {
+  texture: string;
+  mcmeta: Required<Pick<TextureMCMeta, 'animation'>> | null;
+}
+
+function TextureComparison({ filePath }: { filePath: string }) {
+  const [textures, setTextures] = useState<(PreviewTexture | null)[] | null>(null);
+  const versions = [
+    { resolution: 'x16', label: 'Original' },
+    { resolution: 'x32', label: 'Faithful' },
+  ] as const;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const encodedPath = encodeURIComponent(filePath);
+    const loadTexture = async (resolution: 'x16' | 'x32'): Promise<PreviewTexture | null> => {
+      try {
+        const response = await fetch('/api/texture?path=' + encodedPath + '&resolution=' + resolution, {
+          signal: controller.signal,
+        });
+        return response.ok ? await response.json() : null;
+      } catch {
+        return null;
+      }
+    };
+
+    void Promise.all([loadTexture('x16'), loadTexture('x32')]).then((results) => {
+      if (!controller.signal.aborted) setTextures(results);
+    });
+    return () => controller.abort();
+  }, [filePath]);
+
+  const lowerPath = filePath.toLowerCase();
+  const tiled = lowerPath.includes('flow') && !lowerPath.endsWith('.flowing.png');
+  const previewSize = 'min(100%, 70vh)';
+
+  return (
+    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xl">
+      {versions.map(({ resolution, label }, index) => {
+        const data = textures?.[index];
+        return (
+          <Stack key={resolution} align="center">
+            <Text fw={600}>{label}</Text>
+            {data ? (
+              <Texture
+                src={data.texture}
+                animation={data.mcmeta?.animation ? { mcmeta: data.mcmeta, tiled } : undefined}
+                style={{ width: previewSize, height: 'auto', minHeight: 0, aspectRatio: '1 / 1', objectFit: 'contain' }}
+              />
+            ) : (
+              <Text c="dimmed">{textures ? 'Texture unavailable' : 'Loading texture…'}</Text>
+            )}
+          </Stack>
+        );
+      })}
+    </SimpleGrid>
+  );
 }
 
 export default function Home() {
   const { setColorScheme } = useMantineColorScheme();
   const [opened, { open, close }] = useDisclosure(false);
-  const [modalData, setModalData] = useState<ModalData | null>(null);
+  const [previewPath, setPreviewPath] = useState<string | null>(null);
   const [cache, setCache] = useState<Cache | null>();
   const [extraFiles, setExtraFiles] = useState<string[]>([]);
 
@@ -136,31 +185,15 @@ export default function Home() {
           ? 4
           : 6;
 
-  const handleModalOpen = (data: ModalData) => {
-    setModalData(data);
+  const handleModalOpen = (filePath: string) => {
+    setPreviewPath(filePath);
     open();
   }
 
   return (
     <Stack m="md">
-      <Modal
-        opened={opened}
-        centered
-        size="lg"
-        onClose={() => {
-          setModalData(null);
-          close();
-        }}
-      >
-        {modalData && (
-          <Stack w="100%" h="100%" justify="center" align="center" mb={40}>
-            <Texture
-              size="500px"
-              src={modalData.src}
-              animation={modalData.animation}
-            />
-          </Stack>
-        )}
+      <Modal opened={opened} fullScreen title="Texture comparison" onClose={close}>
+        {previewPath && <TextureComparison key={previewPath} filePath={previewPath} />}
       </Modal>
 
       <MultiSelect
@@ -225,8 +258,8 @@ export default function Home() {
                 >
                   <Stack gap="xs">
                     <Group gap="md" wrap="nowrap" w="100%" justify="center">
-                      <MenuHolder filePath={filepath} resolution="x16" openModal={(data) => handleModalOpen(data)} />
-                      <MenuHolder filePath={filepath} resolution="x32" openModal={(data) => handleModalOpen(data)} />
+                      <MenuHolder filePath={filepath} resolution="x16" openModal={handleModalOpen} />
+                      <MenuHolder filePath={filepath} resolution="x32" openModal={handleModalOpen} />
                     </Group>
                     <Text w="100%" ta="center">
                       {filepath.split('/').pop()?.replace('.png', '')}
@@ -269,7 +302,7 @@ export default function Home() {
                 >
                   <Stack gap="xs">
                     <Group gap="md" wrap="nowrap" w="100%" justify="center">
-                      <MenuHolder filePath={filepath} resolution="x32" openModal={(data) => handleModalOpen(data)} />
+                      <MenuHolder filePath={filepath} resolution="x32" openModal={handleModalOpen} />
                     </Group>
                     <Text w="100%" ta="center" size="xs">
                       {filepath}

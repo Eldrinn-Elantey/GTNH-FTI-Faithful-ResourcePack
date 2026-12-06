@@ -2,12 +2,11 @@ import { Menu, MenuItem } from "@mantine/core";
 import { useOs } from "@mantine/hooks";
 import { useEffect, useState } from "react";
 import { Texture, TextureMCMeta } from "react-minecraft";
-import { ModalData } from "./page";
 
 interface props {
 	filePath: string;
 	resolution: 'x16' | 'x32';
-	openModal: (data: ModalData) => void;
+	openModal: (filePath: string) => void;
 }
 
 export function MenuHolder({ filePath, resolution, openModal }: props) {
@@ -49,19 +48,7 @@ export function MenuHolder({ filePath, resolution, openModal }: props) {
 			</Menu.Target>
 			<Menu.Dropdown>
 				<Menu.Label>Preview</Menu.Label>
-				<MenuItem
-					onClick={() => {
-						openModal({
-							src: texture,
-							animation: mcmeta 
-								? {
-										mcmeta,
-										tiled: filePath.toLowerCase().includes('flow') && !filePath.toLowerCase().endsWith('.flowing.png'),
-									}
-								: undefined,
-						})
-					}}
-				>
+				<MenuItem onClick={() => openModal(filePath)}>
 					Fullscreen Preview
 				</MenuItem>
 				<Menu.Item

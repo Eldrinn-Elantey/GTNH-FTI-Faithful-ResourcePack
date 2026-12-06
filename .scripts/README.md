@@ -30,7 +30,7 @@ npm run dev
 
 This will start the application on [`http://localhost:3000`](http://localhost:3000). You can then open this URL in your web browser to see the textures in action.
 The application provides simple tools to manage the textures when clicking on them, such as:
-- **Fullscreen Preview**: Preview the texture in BIG.
+- **Fullscreen Preview**: Compare the original and Faithful textures side by side.
 - **Reveal in File Explorer**: Open the texture in your file explorer (windows only _for now_).
 - **Copy asset path**: Copy the asset path to the clipboard.
 - **Copy to x32**: (only on x16 textures) Copy the texture to the x32 folder.
